@@ -1,0 +1,49 @@
+# Docker Desktop on Windows, macOS, or Linux, including WSL using Docker
+# Desktop. Do not start this file together with docker-compose.linux.yml.
+# Both use the volume named open-webui. Docker Desktop provides
+# host.docker.internal, so this file does not set extra_hosts.
+# Interpolation reads $LABS_DIR/.env via `docker compose --env-file`.
+# Only the variables named below are passed into the containers.
+# The browser reaches Open WebUI through open-webui-https on port 3000.
+# ./certs already contains the localhost certificate and key.
+name: sts-lab05-open-webui
+
+services:
+  open-webui:
+    image: ${STS_LAB05_OPENWEBUI_IMAGE:-ghcr.io/open-webui/open-webui@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c}
+    container_name: open-webui
+    restart: unless-stopped
+    environment:
+      WEBUI_URL: ${STS_LAB05_OPENWEBUI_PUBLIC_ORIGIN:-https://localhost:3000}
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_OAUTH_SIGNUP: "true"
+      ENABLE_OAUTH_PERSISTENT_CONFIG: "false"
+      MICROSOFT_CLIENT_ID: ${STS_LAB05_OPENWEBUI_CLIENT_ID}
+      MICROSOFT_CLIENT_TENANT_ID: ${STS_LAB05_ENTRA_TENANT_ID}
+      MICROSOFT_CLIENT_SECRET: ${STS_LAB05_OPENWEBUI_CLIENT_SECRET}
+      MICROSOFT_REDIRECT_URI: ${STS_LAB05_OPENWEBUI_PUBLIC_ORIGIN:-https://localhost:3000}/oauth/microsoft/callback
+      MICROSOFT_OAUTH_SCOPE: "openid email profile offline_access api://${STS_LAB05_KONG_CLIENT_ID}/ai.invoke"
+      OAUTH_REFRESH_TOKEN_INCLUDE_SCOPE: "true"
+    volumes:
+      - open-webui:/app/backend/data
+
+  open-webui-https:
+    image: nginx:1.27.5
+    container_name: open-webui-https
+    restart: unless-stopped
+    depends_on:
+      - open-webui
+    ports:
+      - "3000:443"
+    environment:
+      STS_LAB05_OPENWEBUI_PUBLIC_ORIGIN: ${STS_LAB05_OPENWEBUI_PUBLIC_ORIGIN:-https://localhost:3000}
+    entrypoint: ["/bin/sh", "/opt/tls-entrypoint.sh"]
+    volumes:
+      - ./certs/localhost.crt:/certs/localhost.crt:ro
+      - ./certs/localhost.key:/certs/localhost.key:ro
+      - ./nginx-default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./tls-entrypoint.sh:/opt/tls-entrypoint.sh:ro
+
+volumes:
+  open-webui:
+    name: open-webui

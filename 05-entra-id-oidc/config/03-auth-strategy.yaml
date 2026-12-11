@@ -1,0 +1,29 @@
+# Scenario 1. Validate the Entra ID access token and do not resolve a principal.
+# A valid token can call the model without an AI Consumer.
+# Requires STS_LAB05_ENTRA_ISSUER and STS_LAB05_KONG_CLIENT_ID.
+# STS_LAB05_ENTRA_ISSUER is https://login.microsoftonline.com/<tenant-id>/v2.0.
+_defaults:
+  kongctl:
+    namespace: default
+
+ai_gateway_auth_strategies:
+  - ref: sts-lab05-entra-oidc
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    name: sts-lab05-entra-oidc
+    display_name: STS Lab 05 Entra ID OIDC
+    type: openid-connect
+    config:
+      issuer: !env STS_LAB05_ENTRA_ISSUER
+      auth_methods:
+        - bearer
+      audience_claim:
+        - aud
+      audience_required:
+        - !env STS_LAB05_KONG_CLIENT_ID
+      scopes_claim:
+        - scp
+      scopes_required:
+        - ai.invoke
+      consumer_optional: true
+      cache_tokens_salt: sts-lab05-entra-oidc-cache-salt
+      ssl_verify: true

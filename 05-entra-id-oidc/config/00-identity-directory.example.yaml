@@ -1,0 +1,17 @@
+# Example of the directory export from `kongctl dump declarative` in step 7.
+# That generated file is gitignored: its ref is the directory id of the
+# organization running the lab. Do not pass this example to kongctl.
+# Generate config/00-identity-directory.yaml from Konnect; do not copy this example.
+identity:
+  directories:
+    - allow_all_control_planes: true
+      description: ""
+      kongctl:
+        namespace: default
+        protected: false
+      name: default
+      negative_ttl_secs: 600
+      ref: directory-id-from-export
+      ttl_secs: 600
+      vault:
+        enabled: true

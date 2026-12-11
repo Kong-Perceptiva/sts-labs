@@ -4,5 +4,10 @@
 plans/
 artifacts/
 out/
+
+# Adopted Identity directory. ref is this organization's directory id.
+05-entra-id-oidc/config/00-identity-directory.yaml
 *.pem
 *.key
+# Lab 05 ships this self-signed key so Open WebUI HTTPS starts without generating a certificate.
+!05-entra-id-oidc/open-webui/certs/localhost.key

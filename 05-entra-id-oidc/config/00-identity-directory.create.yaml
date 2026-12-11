@@ -1,0 +1,17 @@
+# Creates Identity directory default when the organization has none.
+# Plan this file only in that case. An existing directory, managed or not,
+# uses adopt or the local export instead. This file has no organization id.
+_defaults:
+  kongctl:
+    namespace: default
+
+identity:
+  directories:
+    - ref: sts-lab05-directory
+      name: default
+      description: ""
+      allow_all_control_planes: true
+      ttl_secs: 600
+      negative_ttl_secs: 600
+      vault:
+        enabled: true

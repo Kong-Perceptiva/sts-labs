@@ -1,0 +1,21 @@
+# Scenario 2 Trusted Identity Provider. Plan this file together with the
+# adopted directory file. The placeholder __DIRECTORY_REF__ is replaced from
+# that file's ref when the step renders plans/identity-provider.rendered.yaml.
+# Do not write an organization directory id into this file.
+# Requires STS_LAB05_ENTRA_ISSUER.
+_defaults:
+  kongctl:
+    namespace: default
+
+identity:
+  trusted_idps:
+    - ref: sts-lab05-entra-id
+      directory: !ref __DIRECTORY_REF__
+      display_name: Microsoft Entra ID
+      issuer_url: !env STS_LAB05_ENTRA_ISSUER
+      jit_provisioning_enabled: true
+      vault_access_enabled: false
+      jit:
+        mapping:
+          display_name: name
+          email: email

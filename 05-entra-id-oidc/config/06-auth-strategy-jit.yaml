@@ -1,0 +1,36 @@
+# Scenario 2. Same token checks as scenario 1, plus Kong Identity principal
+# resolution. JIT provisioning is configured on the Trusted IdP, not here.
+# all_claims sends the verified claims, including name and email, to that lookup.
+# Requires AI Gateway runtime 2.3 or newer, STS_LAB05_ENTRA_ISSUER, and
+# STS_LAB05_KONG_CLIENT_ID.
+_defaults:
+  kongctl:
+    namespace: default
+
+ai_gateway_auth_strategies:
+  - ref: sts-lab05-entra-oidc-jit
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    name: sts-lab05-entra-oidc-jit
+    display_name: STS Lab 05 Entra ID OIDC JIT
+    type: openid-connect
+    config:
+      issuer: !env STS_LAB05_ENTRA_ISSUER
+      auth_methods:
+        - bearer
+      audience_claim:
+        - aud
+      audience_required:
+        - !env STS_LAB05_KONG_CLIENT_ID
+      scopes_claim:
+        - scp
+      scopes_required:
+        - ai.invoke
+      consumer_optional: true
+      cache_tokens_salt: sts-lab05-entra-oidc-jit-cache-salt
+      ssl_verify: true
+      principals:
+        enabled: true
+        directory: default
+        error_on_miss: true
+        jit:
+          all_claims: true

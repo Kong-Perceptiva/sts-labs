@@ -1,0 +1,28 @@
+# Scenario 1 chat model. Path /v1 uses sts-lab05-entra-oidc only.
+# The client model name is sts-lab05-chat. The upstream target is gpt-4o-mini.
+_defaults:
+  kongctl:
+    namespace: default
+
+ai_gateway_models:
+  - ref: sts-lab05-chat
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    type: model
+    name: sts-lab05-chat
+    display_name: sts-lab05-chat
+    capabilities: [generate]
+    formats: [{type: openai}]
+    access:
+      auth_strategies: [sts-lab05-entra-oidc]
+    config:
+      route:
+        paths: [/v1]
+        model:
+          body_param: model
+          values: [sts-lab05-chat]
+    targets:
+      - name: gpt-4o-mini
+        provider: sts-lab05-openai
+        config:
+          type: openai
+    policies: []

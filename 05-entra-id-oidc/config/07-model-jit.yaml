@@ -1,0 +1,28 @@
+# Scenario 2 chat model. Path /jit/v1 uses sts-lab05-entra-oidc-jit.
+# This model stays beside sts-lab05-chat. It does not replace it.
+_defaults:
+  kongctl:
+    namespace: default
+
+ai_gateway_models:
+  - ref: sts-lab05-chat-jit
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    type: model
+    name: sts-lab05-chat-jit
+    display_name: sts-lab05-chat-jit
+    capabilities: [generate]
+    formats: [{type: openai}]
+    access:
+      auth_strategies: [sts-lab05-entra-oidc-jit]
+    config:
+      route:
+        paths: [/jit/v1]
+        model:
+          body_param: model
+          values: [sts-lab05-chat-jit]
+    targets:
+      - name: gpt-4o-mini
+        provider: sts-lab05-openai
+        config:
+          type: openai
+    policies: []
