@@ -10,7 +10,7 @@
 | `principals.error_on_miss` | `true` | If the lookup does not yield a principal, return 401. |
 | `principals.jit.all_claims` | `true` | Send every verified claim to Kong Identity. |
 
-`all_claims` passes verified claims so the Trusted IdP can map `name` and `email`; the IdP, not the strategy, creates the principal if needed. `consumer_optional` still refers to AI Consumers. It does not bypass a failed principal lookup.
+`all_claims` passes every verified claim, including `name`, `email`, and `roles`. The Trusted IdP from step 7 maps those claims. The IdP, not the strategy, creates the principal if needed. `consumer_optional` still refers to AI Consumers. It does not bypass a failed principal lookup.
 
 ## Commands to preview changes
 

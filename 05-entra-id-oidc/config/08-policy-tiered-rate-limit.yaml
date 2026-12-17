@@ -1,0 +1,25 @@
+# Scenario 3. One rate-limiting-advanced policy for sts-lab05-chat-tiered.
+# expressions.limit reads principal.metadata.roles. identifier principal
+# keeps a separate counter per principal. Requires AI_GATEWAY_ID.
+_defaults:
+  kongctl:
+    namespace: default
+
+ai_gateway_policies:
+  - ref: sts-lab05-tiered-rate-limit
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    name: sts-lab05-tiered-rate-limit
+    display_name: STS Lab 05 Tiered Rate Limit
+    type: rate-limiting-advanced
+    enabled: true
+    global: false
+    config:
+      identifier: principal
+      namespace: sts-lab05-tiered-rate-limit
+      limit: [3]
+      window_size: [60]
+      window_type: fixed
+      strategy: local
+    expressions:
+      limit:
+        - '"ai.premium" in principal.metadata.roles ? 10 : 3'

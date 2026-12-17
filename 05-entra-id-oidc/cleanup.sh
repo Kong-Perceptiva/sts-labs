@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Removes Lab 05 gateway resources and, when its creation id is on disk, the
-# Lab 05 Trusted IdP. Does not delete the Identity directory, JIT principals,
+# Removes Lab 05 gateway resources and its OpenAI secret and, when its
+# creation id is on disk, the Lab 05 Trusted IdP. Keeps the Config Store.
+# Does not delete the Identity directory, JIT principals, Identity groups,
 # Lab 04 principals, other Trusted IdPs, the AI Gateway, the Data Plane, or
 # $LABS_DIR/.env. Adoption is not reversed.
 #
@@ -30,18 +31,26 @@ fi
 
 export STS_LAB05_ENTRA_ISSUER="https://login.microsoftonline.com/${STS_LAB05_ENTRA_TENANT_ID}/v2.0"
 
-for yaml in \
-  config/07-model-jit.yaml \
-  config/04-model.yaml \
-  config/06-auth-strategy-jit.yaml \
-  config/03-auth-strategy.yaml \
+# Delete the tiered model before its policy, and all models before auth
+# strategies and the provider.
+manifests=(
+  config/09-model-tiered.yaml
+  config/08-policy-tiered-rate-limit.yaml
+  config/07-model-jit.yaml
+  config/04-model.yaml
+  config/06-auth-strategy-jit.yaml
+  config/03-auth-strategy.yaml
   config/02-provider.yaml
-do
+)
+for yaml in "${manifests[@]}"; do
   if [[ ! -f "$yaml" ]]; then
     echo "Missing $yaml. Cleanup only plans the Lab 05 files in config/." >&2
     exit 1
   fi
 done
+
+work_dir="$(mktemp -d)"
+trap 'rm -rf -- "$work_dir"' EXIT
 
 # Refs already accepted for deletion in this run. A dry-run does not apply
 # those deletes, so Kong can refuse the next plan while one of them still
@@ -61,6 +70,7 @@ remember_ref() {
 #   cannot delete ... "target" ... while <type> "blocker" still references it
 #   cannot delete ... "target": retained <type> "blocker" has redacted credentials...
 defer_blocked_plan() {
+  [[ "$dry_run" == "1" ]] || return 1
   local yaml="$1"
   local errfile="$2"
   local target blocker
@@ -71,15 +81,8 @@ defer_blocked_plan() {
   fi
   target="${target%%$'\n'*}"
   blocker="${blocker%%$'\n'*}"
-  if [[ "$dry_run" != "1" || -z "$target" || -z "$blocker" ]]; then
-    return 1
-  fi
-  if [[ "$target" != sts-lab05-* || "$target" == sts-lab0[1-4]* ]]; then
-    return 1
-  fi
-  if [[ "$planned_delete_refs" != *" $blocker "* ]]; then
-    return 1
-  fi
+  [[ "$target" == sts-lab05-* && -n "$blocker" ]] || return 1
+  [[ "$planned_delete_refs" == *" $blocker "* ]] || return 1
   deferred_plans=$((deferred_plans + 1))
   echo "$yaml: delete plan deferred"
   echo "  DELETE  ref=$target"
@@ -89,80 +92,58 @@ defer_blocked_plan() {
   return 0
 }
 
-# Every change must be one of the named Lab 05 resources. Anything else,
-# including the shared directory and other labs, stops the script.
+# The Config Store is kept. Its lab secret is deleted separately via the API.
+# Every declarative change must delete a Lab 05 gateway resource.
 assert_lab05_plan() {
   local plan="$1"
   if jq -e '
-    all(.changes[]?;
-      (.resource_ref | type == "string")
+    type == "object" and ((.changes // []) | type == "array") and all(.changes[]?;
+      .action == "DELETE"
       and (.resource_ref | startswith("sts-lab05-"))
-      and (.resource_ref | test("^sts-lab0[1-4]") | not)
       and (
         .resource_type == "ai_gateway_model"
+        or .resource_type == "ai_gateway_policy"
         or .resource_type == "ai_gateway_auth_strategy"
         or .resource_type == "ai_gateway_model_provider"
         or .resource_type == "ai_gateway_vault"
-        or .resource_type == "ai_gateway_config_store"
-        or .resource_type == "ai_gateway_config_store_secret"
       )
     )
   ' "$plan" >/dev/null; then
     return 0
   fi
-  echo "Refusing to continue. This plan is not limited to Lab 05 gateway resources:" >&2
+  echo "Refusing to continue. Expected a delete plan limited to Lab 05 gateway resources:" >&2
   jq -r '.changes[]? | "  \(.action)  \(.resource_type)  \(.resource_ref)  \(.id)"' "$plan" >&2
   exit 1
 }
 
-show_plan() {
+delete_file() {
   local yaml="$1"
-  local plan="$2"
-  local count
-  count="$(jq -r '.summary.total_changes // 0' "$plan")"
+  local plan="$work_dir/plan.json" log="$work_dir/plan.log" count ref
+  : >"$plan"
+  if ! kongctl plan \
+    --mode delete \
+    --filename "$yaml" \
+    --output-file "$plan" >"$log" 2>&1; then
+    defer_blocked_plan "$yaml" "$log" && return 0
+    cat "$log" >&2
+    exit 1
+  fi
+  assert_lab05_plan "$plan"
+  count="$(jq '.changes | length' "$plan")"
   echo "$yaml: $count to delete"
   if [[ "$count" == "0" ]]; then
     echo "  nothing to delete"
     return 0
   fi
-  jq -r '.changes[]? | "  \(.action)  \(.resource_type)  ref=\(.resource_ref)  id=\(.id)"' "$plan"
-}
 
-delete_file() {
-  local yaml="$1"
-  local plan log ref
-  plan="$(mktemp)"
-  log="$(mktemp)"
-  if ! kongctl plan \
-    --mode delete \
-    --filename "$yaml" \
-    --output-file "$plan" >"$log" 2>&1; then
-    if defer_blocked_plan "$yaml" "$log"; then
-      rm -f "$plan" "$log"
-      return 0
-    fi
-    cat "$log" >&2
-    rm -f "$plan" "$log"
-    exit 1
-  fi
-  rm -f "$log"
-  assert_lab05_plan "$plan"
-  show_plan "$yaml" "$plan"
-  while IFS= read -r ref; do
-    if [[ -n "$ref" ]]; then
+  jq -r '.changes[] | "  \(.action)  \(.resource_type)  ref=\(.resource_ref)  id=\(.id)"' "$plan"
+  if [[ "$dry_run" == "1" ]]; then
+    while IFS= read -r ref; do
       remember_ref "$ref"
-    fi
-  done < <(jq -r '.changes[]?.resource_ref // empty' "$plan")
-  if [[ "$dry_run" == "0" ]]; then
-    local changes
-    changes="$(jq -r '.summary.total_changes // 0' "$plan")"
-    if [[ "$changes" != "0" ]]; then
-      kongctl delete \
-        --plan "$plan" \
-        --auto-approve
-    fi
+    done < <(jq -r '.changes[].resource_ref' "$plan")
+  else
+    kongctl delete --plan "$plan" --auto-approve
   fi
-  rm -f "$plan"
 }
 
 delete_openai_secret() {
@@ -197,7 +178,8 @@ delete_openai_secret() {
 # The id written in step 7 selects the IdP. Issuer and display name are checks
 # on that id, not a search. Without the file, this does not guess.
 delete_trusted_idp() {
-  local id_file dir_name dir_id idp_id err idp_json issuer display
+  local id_file dir_id idp_id idp_json issuer display
+  local err="$work_dir/idp.log"
   id_file="plans/sts-lab05-entra-id.id"
   if [[ ! -f "$id_file" ]]; then
     echo "trusted IdP: no saved id at $id_file"
@@ -210,36 +192,24 @@ delete_trusted_idp() {
     exit 1
   fi
 
-  # kongctl 1.28.1 prints `get id directory` as pretty JSON and does not
-  # apply --jq. Read the name and id with jq after the command returns.
-  dir_json="$(kongctl get id directory --output json)"
-  dir_name="$(jq -r 'if type == "array" then ([.[] | select(.name == "default")][0].name // "") else (.name // "") end' <<<"$dir_json")"
-  if [[ "$dir_name" != "default" ]]; then
-    echo "Refusing to continue: Identity directory name is '$dir_name', not default." >&2
-    exit 1
-  fi
-  dir_id="$(jq -r 'if type == "array" then ([.[] | select(.name == "default")][0].id // "") else (.id // "") end' <<<"$dir_json")"
+  dir_id="$(kongctl get id directory default --output json \
+    | jq -r 'select(.name == "default") | .id // empty')"
   if [[ ! "$dir_id" =~ ^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$ ]]; then
     echo "Refusing to continue: the default Identity directory id is not a UUID." >&2
     exit 1
   fi
 
-  err="$(mktemp)"
   if ! idp_json="$(kongctl get id trusted-idp "$idp_id" \
     --directory-name default \
     --output json 2>"$err")"; then
-    if grep -Eqi 'not found|404|could not find|unknown' "$err"; then
+    if grep -Eqi 'not found|404|could not find' "$err"; then
       echo "sts-lab05-entra-id: already absent ($idp_id)"
-      rm -f "$err"
       return 0
     fi
     cat "$err" >&2
-    rm -f "$err"
     echo "Could not read Trusted IdP $idp_id. It was not deleted." >&2
     exit 1
   fi
-  rm -f "$err"
-
   issuer="$(jq -r '.issuer_url // ""' <<<"$idp_json")"
   display="$(jq -r '.display_name // ""' <<<"$idp_json")"
   if [[ "$issuer" != "$STS_LAB05_ENTRA_ISSUER" || "$display" != "Microsoft Entra ID" ]]; then
@@ -253,17 +223,15 @@ delete_trusted_idp() {
   fi
   if ! kongctl api delete "/v2/directories/${dir_id}/trusted-idps/${idp_id}"; then
     echo "The Trusted IdP was not deleted. Associated principals can block deletion." >&2
-    echo "Remove only the principals you recognize, as described in steps/11-cleanup.md, then run this script again." >&2
+    echo "If Konnect reports a principal dependency, see Trusted IdP cleanup in steps/15-cleanup.md." >&2
     exit 1
   fi
   echo "sts-lab05-entra-id: deleted"
 }
 
-delete_file config/07-model-jit.yaml
-delete_file config/04-model.yaml
-delete_file config/06-auth-strategy-jit.yaml
-delete_file config/03-auth-strategy.yaml
-delete_file config/02-provider.yaml
+for yaml in "${manifests[@]}"; do
+  delete_file "$yaml"
+done
 delete_openai_secret
 delete_trusted_idp
 
@@ -276,4 +244,4 @@ if [[ "$dry_run" == "1" ]]; then
 fi
 
 rm -rf plans artifacts out
-echo "Local generated files removed. Shared .env was kept. The default Identity directory was kept. The Config Store was kept. The OpenAI secret was removed. JIT principals were not deleted."
+echo "Local generated files removed. The Config Store was not deleted; the Lab 05 OpenAI secret is absent. Shared .env, the default Identity directory, JIT principals, and Identity groups were kept."

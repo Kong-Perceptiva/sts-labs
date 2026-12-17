@@ -95,7 +95,7 @@ echo "Docker is running"
 
 `kongctl version --full` prints `1.28.1`. `jq --version` and `openssl version` print a version. `docker info` succeeds.
 
-Confirm the Data Plane is already connected. This command does not change it. Scenario 2 needs runtime 2.3 or newer because `principals.jit` was added in AI Gateway 2.3.0. Scenario 1 can run on an earlier 2.x runtime.
+Confirm the Data Plane is already connected. This command does not change it. Scenario 2 needs runtime 2.3 or newer because `principals.jit` was added in AI Gateway 2.3.0. Scenario 3 uses that same runtime: its request limit is a CEL expression on the policy. Scenario 1 can run on an earlier 2.x runtime.
 
 ```bash
 set -a

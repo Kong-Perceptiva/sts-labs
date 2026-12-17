@@ -126,4 +126,4 @@ Return to the private window and sign in again as that user. Select `sts-lab05-c
 
 ## Expected results
 
-Both `curl` commands return `401` before principal lookup. The two signed-in users get replies from `sts-lab05-chat-jit` and have different principals. On a repeat run, an existing principal can be reused instead of created again. The basic model still answers without attaching a principal.
+Both `curl` commands return `401` before principal lookup. The two signed-in users get replies from `sts-lab05-chat-jit` and have different principals. On a repeat run, an existing principal can be reused instead of created again. The basic model still answers without attaching a principal. Step 10 compares the two models. Step 11 assigns the app roles, and step 12 explains the attributes stored on these principals.

@@ -1,6 +1,7 @@
 # Scenario 2. Same token checks as scenario 1, plus Kong Identity principal
 # resolution. JIT provisioning is configured on the Trusted IdP, not here.
-# all_claims sends the verified claims, including name and email, to that lookup.
+# all_claims sends the verified claims to that lookup. The Trusted IdP
+# maps name, email, and roles.
 # Requires AI Gateway runtime 2.3 or newer, STS_LAB05_ENTRA_ISSUER, and
 # STS_LAB05_KONG_CLIENT_ID.
 _defaults:

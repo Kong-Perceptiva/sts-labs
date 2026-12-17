@@ -1,0 +1,29 @@
+# Scenario 3 chat model. Path /tiered/v1 reuses sts-lab05-entra-oidc-jit
+# and attaches sts-lab05-tiered-rate-limit. It stays beside the other two models.
+_defaults:
+  kongctl:
+    namespace: default
+
+ai_gateway_models:
+  - ref: sts-lab05-chat-tiered
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    type: model
+    name: sts-lab05-chat-tiered
+    display_name: sts-lab05-chat-tiered
+    capabilities: [generate]
+    formats: [{type: openai}]
+    access:
+      auth_strategies: [sts-lab05-entra-oidc-jit]
+    config:
+      route:
+        paths: [/tiered/v1]
+        model:
+          body_param: model
+          values: [sts-lab05-chat-tiered]
+    targets:
+      - name: gpt-4o-mini
+        provider: sts-lab05-openai
+        config:
+          type: openai
+    policies:
+      - sts-lab05-tiered-rate-limit

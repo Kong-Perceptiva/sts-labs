@@ -148,7 +148,7 @@ An app registration is the application's definition. The enterprise application 
 
 With assignment required, a user who is not assigned cannot complete Open WebUI login.
 
-Leave assignment requirement off for the Kong AI Gateway enterprise application in this lab. The assignments above govern sign-in to Open WebUI; Kong authorizes the chat request using the access token's scope.
+Leave assignment requirement off for the Kong AI Gateway enterprise application in this lab. The Open WebUI assignments govern sign-in. Kong authorizes the chat request using the access token. Step 11 adds the app roles that later appear in that token.
 
 ## Save and verify the lab values
 
@@ -222,6 +222,7 @@ This is an anonymized v2.0 access-token payload. The identifiers are placeholder
 | `oid` | The user's immutable object ID in the tenant directory. Stable across applications in that tenant. This lab does not map it. |
 | `tid` | The tenant ID, the same directory as `STS_LAB05_ENTRA_TENANT_ID`. Kong does not require it beyond the issuer. |
 | `name`, `email` | Optional. They depend on what Entra ID puts in the access token. Step 7 maps them onto the principal when they are present. |
+| `roles` | Added in step 11, after the app roles are assigned. It is absent from the tokens used in steps 6 and 9. |
 
 Signature is not a payload claim. Kong fetches the signing keys from the issuer's discovery document. `ssl_verify: true` checks that TLS connection.
 
@@ -233,3 +234,4 @@ You do not need to paste a real token into the lab. Open WebUI attaches the acce
 - [Expose an API and delegated scopes](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-configure-app-expose-web-apis)
 - [Access token claims](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference)
 - [Access tokens and the v2.0 issuer](https://learn.microsoft.com/en-us/entra/identity-platform/access-tokens)
+- [Add app roles and receive them in tokens](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-app-roles-in-apps)

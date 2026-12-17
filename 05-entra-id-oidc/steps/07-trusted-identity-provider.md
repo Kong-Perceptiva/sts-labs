@@ -64,7 +64,7 @@ The dry-run does not adopt anything. If it shows only that change, run the real 
 kongctl adopt identity directory default --namespace default --output json
 ```
 
-Confirm `"dry_run": false`, then continue at **Export the managed directory**.
+Confirm the output shows `resource_type: identity_directory`, the same directory `id`, and both `name` and `namespace` set to `default`. Then continue at **Export the managed directory**.
 
 If the adoption command says the directory is already managed:
 
@@ -112,7 +112,7 @@ else
 fi
 ```
 
-Expect one `CREATE` for `identity_trusted_idp` with ref `sts-lab05-entra-id` and the live directory UUID in `parent.id`. If the plan shows `[]`, skip apply, but still verify the IdP and save its UUID. Do not apply a previous plan after a failure or a plan that changes the directory, principals, or other IdPs.
+Expect one `CREATE` for `identity_trusted_idp` with ref `sts-lab05-entra-id` and the live directory UUID in `parent.id`. If the plan shows `[]`, skip apply, but still verify the IdP and save its UUID. The mapping includes `name`, `email`, and `roles`. Step 12 explains the `roles` entries. Step 11 is where those roles are assigned in Entra ID. Do not apply a previous plan after a failure or a plan that changes the directory, principals, or other IdPs.
 
 If you see `No plan` or `directory "default" is not owned by kongctl`, refresh the directory listing and follow the matching case before exporting again. A successful dry-run alone leaves the directory unmanaged.
 
@@ -138,11 +138,11 @@ idp_json="$(kongctl get id trusted-idp --directory-name default \
 jq . <<<"$idp_json"
 ```
 
-In directory `default`, expect the display name `Microsoft Entra ID`, the v2.0 issuer from step 2, `jit_provisioning_enabled: true`, and `vault_access_enabled: false` (no Token Vault sign-in). The `jit` mapping uses the optional `name` and `email` claims. Without `name`, the display name can fall back to `sub`; without `email`, the email identity stays unset.
+In directory `default`, expect the display name `Microsoft Entra ID`, the v2.0 issuer from step 2, `jit_provisioning_enabled: true`, and `vault_access_enabled: false` (no Token Vault sign-in). The mapping sends `name` to `display_name`, `email` to `email`, and `roles` to both `groups` and `metadata.roles`. Without `name`, the display name can fall back to `sub`; without `email`, the email identity stays unset. Step 12 explains the two `roles` entries. This IdP is not updated again.
 
 ## Save the Trusted IdP UUID for cleanup
 
-After verifying the Lab 05 IdP, run this block in the same shell before moving on to step 8. It saves the UUID in `plans/sts-lab05-entra-id.id` without changing Konnect. Step 11 uses that file to identify the exact IdP to delete. Without it, automatic cleanup skips the IdP.
+After verifying the Lab 05 IdP, run this block in the same shell before moving on to step 8. It saves the UUID in `plans/sts-lab05-entra-id.id` without changing Konnect. Step 15 uses that file to identify the exact IdP to delete. Without it, automatic cleanup skips the IdP.
 
 ```bash
 idp_id="$(jq -r '.id // empty' <<<"${idp_json:-}")"

@@ -19,7 +19,7 @@ kongctl plan \
   --output-file "$LABS_DIR/05-entra-id-oidc/plans/provider.apply-plan.json"
 ```
 
-Review the plan for changes to these four resources only. A fresh setup creates all four. After step 11, the Config Store is still present, so the plan should reuse it and recreate the secret, vault, and provider. If there are no changes, go straight to verification.
+Review the plan for changes to these four resources only. A fresh setup creates all four. After cleanup in step 15, the plan reuses the retained Config Store and recreates the secret, vault, and provider. If there are no changes, go straight to verification.
 
 If the store is new, this warning is expected:
 

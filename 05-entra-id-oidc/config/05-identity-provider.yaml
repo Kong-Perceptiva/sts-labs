@@ -1,8 +1,7 @@
-# Scenario 2 Trusted Identity Provider. Plan this file together with the
-# adopted directory file. The placeholder __DIRECTORY_REF__ is replaced from
-# that file's ref when the step renders plans/identity-provider.rendered.yaml.
-# Do not write an organization directory id into this file.
-# Requires STS_LAB05_ENTRA_ISSUER.
+# Trusted Identity Provider with JIT provisioning.
+# Maps name, email, and the Entra ID roles claim. Step 11 assigns the
+# roles in Entra ID. Step 12 explains groups and metadata.roles.
+# This file is not changed again.
 _defaults:
   kongctl:
     namespace: default
@@ -19,3 +18,6 @@ identity:
         mapping:
           display_name: name
           email: email
+          groups: roles
+          metadata:
+            roles: roles
